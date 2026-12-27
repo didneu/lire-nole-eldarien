@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-parchment: #faf6ee;
+  --color-parchment-soft: #f2ece0;
+  --color-parchment-card: #fffdf8;
+  --color-ink: #1e293b;
+  --color-gold: #d97706;
+  --color-gold-soft: #f59e0b;
+  --color-night: #0f172a;
+  --color-night-surface: #162033;
+  --color-night-card: #1e293b;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #faf6ee;
+  --bg-surface: #f2ece0;
+  --bg-card: #fffdf8;
+  --text-primary: #1e293b;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-hairline: rgba(30, 41, 59, 0.12);
+  --accent-gold: #b45309;
+  --accent-gold-bg: rgba(217, 119, 6, 0.1);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #0f172a;
+  --bg-surface: #152036;
+  --bg-card: #1b2842;
+  --text-primary: #f3ede0;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-hairline: rgba(243, 237, 224, 0.12);
+  --accent-gold: #f59e0b;
+  --accent-gold-bg: rgba(245, 158, 11, 0.14);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  min-height: 100%;
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Subtle starry backdrop for dark mode without heavy gradients or glow clutter */
+.dark .starfield-canvas {
+  background-image:
+    radial-gradient(1px 1px at 14% 18%, rgba(243, 237, 224, 0.32) 50%, transparent 100%),
+    radial-gradient(1px 1px at 38% 12%, rgba(245, 158, 11, 0.35) 50%, transparent 100%),
+    radial-gradient(1px 1px at 66% 24%, rgba(243, 237, 224, 0.25) 50%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 84% 15%, rgba(243, 237, 224, 0.28) 50%, transparent 100%),
+    radial-gradient(1px 1px at 22% 52%, rgba(243, 237, 224, 0.2) 50%, transparent 100%),
+    radial-gradient(1px 1px at 78% 68%, rgba(245, 158, 11, 0.24) 50%, transparent 100%),
+    radial-gradient(1px 1px at 52% 84%, rgba(243, 237, 224, 0.18) 50%, transparent 100%);
+}
+
+/* Subtle horizontal cotton-paper texture for calligraphic stage */
+.parchment-stage {
+  background-color: #faf6ee;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 43px,
+      rgba(30, 41, 59, 0.055) 44px
+    );
+}
+
+.dark .parchment-stage {
+  background-color: #131f35;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 43px,
+      rgba(243, 237, 224, 0.06) 44px
+    );
+}
+
+/* 3D Flashcard perspective utilities */
+.flashcard-perspective {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Clean custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}

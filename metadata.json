@@ -1,0 +1,11 @@
+{
+  "name": "Remix Mes Agendas 1.6.3.2 VO",
+  "description": "Application web autonome agenda des tâches v1.6.2.5 avec thème Sombre par défaut, Classique Pro, dictée vocale optimisée (?action\u003ddictee), visionneuse photos/vidéos, transfert multi-agendas, export PDF paginé, CSV RFC-4180, Excel (.xlsx) et Google Sheets.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
