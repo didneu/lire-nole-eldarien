@@ -13,17 +13,18 @@ import { LIRE_TENGWA_CONSONANTS, LIRE_TENGWA_VOWELS } from './lireTengwa';
 
 /**
  * Génère et télécharge directement une édition PDF complète du manuel officiel
- * si le fichier statique /data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf n'est pas présent.
+ * si le fichier statique public/data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf n'est pas présent.
  */
 export async function downloadOfficialManualPdf(): Promise<'static' | 'generated'> {
+  const staticPdfUrl = `${import.meta.env.BASE_URL}data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf`;
   try {
-    const res = await fetch('/data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf', {
+    const res = await fetch(staticPdfUrl, {
       method: 'HEAD',
     });
     const contentType = res.headers.get('content-type') ?? '';
     if (res.ok && contentType.includes('pdf')) {
       const a = document.createElement('a');
-      a.href = '/data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf';
+      a.href = staticPdfUrl;
       a.download = 'Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf';
       a.click();
       return 'static';
