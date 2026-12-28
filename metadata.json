@@ -1,6 +1,6 @@
 {
-  "name": "Remix Mes Agendas 1.6.3.2 VO",
-  "description": "Application web autonome agenda des tâches v1.6.2.5 avec thème Sombre par défaut, Classique Pro, dictée vocale optimisée (?action\u003ddictee), visionneuse photos/vidéos, transfert multi-agendas, export PDF paginé, CSV RFC-4180, Excel (.xlsx) et Google Sheets.",
+  "name": "lire-nole-eldarien",
+  "description": "Lirë-Nólë : Apprendre l'Eldariën\n« Le savoir du chant — Langue construite & écriture Lirë-tengwa »\n\nParcourez les fondations phonétiques, les 5 principes de conception et la calligraphie stellaire à la plume souple avant de passer aux exercices interactifs d'écoute, d'écriture et de déchiffrage.",
   "requestFramePermissions": [
     "camera",
     "microphone"

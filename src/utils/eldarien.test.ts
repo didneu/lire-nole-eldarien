@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   formatPhoneticForVoice,
   selectPreferredVoice,
+  stripDiacriticsAndPunctuation,
   toPhoneticSpeech,
   VOICE_PITCH,
   VOICE_RATE_NORMAL,
@@ -54,14 +55,58 @@ test('selectPreferredVoice prioritizes fi-FI > en-GB (soft/female) > fr-FR and a
   assert.equal(selectPreferredVoice(all, 'Hortense')?.name, 'Hortense');
 });
 
-test('formatPhoneticForVoice adapts orthography for Finnish, English, and French voices', () => {
+test('formatPhoneticForVoice strips all diacritics and adapts for Finnish, English, French, and Italian voices', () => {
+  // Universal diacritic & punctuation cleaning
+  assert.equal(stripDiacriticsAndPunctuation('Lirë-tengwa'), 'Lire tengwa');
+  assert.equal(stripDiacriticsAndPunctuation("Elen síla lúmenn' omentielvo"), 'Elen sila lumenn omentielvo');
+  assert.equal(stripDiacriticsAndPunctuation('Meldo / Mellon'), 'Meldo, Mellon');
+  assert.equal(stripDiacriticsAndPunctuation('Mōrā Lȳrë Eä Lómë'), 'Mora Lyre Ea Lome');
+
+  // Finnish (fi-FI, priority 1)
   assert.equal(formatPhoneticForVoice('Ciryä Quenta', 'fi-FI'), 'Kirja Kventa');
+  assert.equal(formatPhoneticForVoice('Lirë-tengwa', 'fi-FI'), 'Lire tengwa');
+  assert.equal(formatPhoneticForVoice('Ciryämën', 'fi-FI'), 'Kirjamen');
+  assert.equal(formatPhoneticForVoice('Eä', 'fi-FI'), 'Ea');
+  assert.equal(formatPhoneticForVoice('Lómë', 'fi-FI'), 'Lome');
+  assert.equal(formatPhoneticForVoice('Mōrā Lȳrë', 'fi-FI'), 'Mora Ljre');
+
+  // British English (en-GB, priority 2)
   assert.equal(formatPhoneticForVoice('Lúmë', 'en-GB'), 'loomeh');
   assert.equal(formatPhoneticForVoice('Calma Quenta', 'en-GB'), 'kahlmah kwehntah');
+  assert.equal(formatPhoneticForVoice('Lirë-tengwa', 'en-GB'), 'leereh tehngwah');
+  assert.equal(formatPhoneticForVoice('Ciryämën', 'en-GB'), 'keeryahmehn');
+  assert.equal(formatPhoneticForVoice('Eä', 'en-GB'), 'ehah');
+  assert.equal(formatPhoneticForVoice('Lómë', 'en-GB'), 'lohmeh');
+
+  // French (fr-FR, priority 3)
   assert.equal(formatPhoneticForVoice('Elen Lúmë', 'fr-FR'), 'élène loumé');
   assert.equal(formatPhoneticForVoice('Calma Vanya', 'fr-FR'), 'kalma vanya');
   assert.equal(formatPhoneticForVoice('Calma Anar Elen', 'fr-FR'), 'kalma anar élène');
   assert.equal(formatPhoneticForVoice('Alcar Lontë', 'fr-FR'), 'alkar loneté');
+  assert.equal(formatPhoneticForVoice('Lirë-tengwa', 'fr-FR'), 'liré tènegwa');
+  assert.equal(formatPhoneticForVoice('Ciryämën', 'fr-FR'), 'kiryamène');
+  assert.equal(formatPhoneticForVoice('Eä', 'fr-FR'), 'éa');
+  assert.equal(formatPhoneticForVoice('Lómë', 'fr-FR'), 'lomé');
+
+  // Italian (it-IT, when explicitly selected)
+  assert.equal(formatPhoneticForVoice('Lirë-tengwa', 'it-IT'), 'Lire tengwa');
+  assert.equal(formatPhoneticForVoice('Ciryämën', 'it-IT'), 'Kiriamen');
+  assert.equal(formatPhoneticForVoice('Eä', 'it-IT'), 'Ea');
+  assert.equal(formatPhoneticForVoice('Lómë', 'it-IT'), 'Lome');
+  assert.equal(formatPhoneticForVoice('Hantalë Quenta', 'it-IT'), 'antale Kwenta');
+
+  // Ensure zero diaeresis, macron, combining marks, hyphens, slashes, or apostrophes survive
+  const samples = ['Lirë-tengwa', 'Ciryämën', 'Eä', 'Lómë', 'Mōrā', 'Lȳrë', 'Calma-lōa', "lúmenn'"];
+  for (const lang of ['fi-FI', 'en-GB', 'it-IT']) {
+    for (const s of samples) {
+      const out = formatPhoneticForVoice(s, lang);
+      assert.equal(/^[a-zA-Z ,.!?;:]+$/.test(out), true, `Expected pure ASCII in "${out}" (${lang})`);
+    }
+  }
+  for (const s of samples) {
+    const out = formatPhoneticForVoice(s, 'fr-FR');
+    assert.equal(/[ëäïöüāēīōūȳáíóúàìòù\u0300-\u036f\-\/’']/.test(out), false, `Leftover diacritic/punct in "${out}" (fr-FR)`);
+  }
 });
 
 test('parseEldarienCsv handles UTF-8 BOM and semicolon 6-column format', () => {

@@ -46,13 +46,14 @@ const PREFERRED_FR_NAMES = [
   'female',
 ];
 
-export type VoiceFamily = 'fi' | 'en' | 'fr' | 'other';
+export type VoiceFamily = 'fi' | 'en' | 'fr' | 'it' | 'other';
 
 export function getVoiceFamily(voiceLang?: string): VoiceFamily {
   const lang = (voiceLang ?? '').toLowerCase();
   if (lang.startsWith('fi')) return 'fi';
   if (lang.startsWith('en')) return 'en';
   if (lang.startsWith('fr')) return 'fr';
+  if (lang.startsWith('it')) return 'it';
   return 'other';
 }
 
@@ -61,6 +62,7 @@ export function getVoiceFamilyLabel(voiceLang?: string): string {
   if (family === 'fi') return 'Finnois';
   if (family === 'en') return voiceLang?.toLowerCase().includes('gb') ? 'Britannique' : 'Anglais';
   if (family === 'fr') return 'Français';
+  if (family === 'it') return 'Italien';
   return 'Autre';
 }
 
@@ -139,33 +141,44 @@ export function saveSelectedVoiceUri(uri: string): void {
   }
 }
 
+/**
+ * Normalisation Unicode universelle avant synthèse vocale :
+ * supprime tous les diacritiques (trémas, accents, macrons : ë->e, ä->a, á->a,
+ * é->e, í->i, ó->o, ú->u, ā->a, ȳ->y, ō->o, etc.) ainsi que les tirets,
+ * apostrophes et barres obliques (remplacées par une courte pause ", ").
+ */
+export function stripDiacriticsAndPunctuation(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u00A8\u00B4\u02C6\u02DC\u02D8\u02D9\u02DA\u02DB\u02DD\u00AF]/g, '')
+    .replace(/\s*\/\s*/g, ', ')
+    .replace(/[’'‘`]/g, '')
+    .replace(/[-–—]/g, ' ')
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function adaptWordForFinnish(word: string): string {
-  // Finnois : u se lit déjà [u], conserve l'orthographe eldaryenne quasi intacte
+  // Finnois (prioritaire) : u se lit déjà naturellement [u] (ou)
   return word
     .replace(/qu/gi, (m) => (m[0] === 'Q' ? 'Kv' : 'kv'))
     .replace(/c/gi, (m) => (m === 'C' ? 'K' : 'k'))
-    .replace(/y/gi, (m) => (m === 'Y' ? 'J' : 'j'))
-    .replace(/ë/g, 'e')
-    .replace(/Ë/g, 'E')
-    .replace(/ä/g, 'a')
-    .replace(/Ä/g, 'A')
-    .replace(/á/g, 'a')
-    .replace(/Á/g, 'A')
-    .replace(/é/g, 'e')
-    .replace(/É/g, 'E')
-    .replace(/í/g, 'i')
-    .replace(/Í/g, 'I')
-    .replace(/ó/g, 'o')
-    .replace(/Ó/g, 'O')
-    .replace(/ú/g, 'u')
-    .replace(/Ú/g, 'U')
-    .replace(/ï/g, 'i')
-    .replace(/ö/g, 'o')
-    .replace(/ü/g, 'u');
+    .replace(/y/gi, (m) => (m === 'Y' ? 'J' : 'j'));
+}
+
+function adaptWordForItalian(word: string): string {
+  // Italien (si sélectionné manuellement) : c->k, qu->kw, h muet supprimé, y->i
+  return word
+    .replace(/qu/gi, (m) => (m[0] === 'Q' ? 'Kw' : 'kw'))
+    .replace(/c/gi, (m) => (m === 'C' ? 'K' : 'k'))
+    .replace(/h/gi, '')
+    .replace(/y/gi, (m) => (m === 'Y' ? 'I' : 'i'));
 }
 
 function adaptWordForEnglish(word: string): string {
-  // Anglais britannique : conversion en une seule passe pour éviter les doubles substitutions
+  // Anglais britannique : conversion en une seule passe (sur texte déjà désaccentué)
   const lower = word.toLowerCase();
   let out = '';
   let i = 0;
@@ -184,27 +197,27 @@ function adaptWordForEnglish(word: string): string {
       i += 1;
       continue;
     }
-    if (ch === 'u' || ch === 'ú' || ch === 'ü') {
+    if (ch === 'u') {
       out += 'oo';
       i += 1;
       continue;
     }
-    if (ch === 'e' || ch === 'ë' || ch === 'é') {
+    if (ch === 'e') {
       out += 'eh';
       i += 1;
       continue;
     }
-    if (ch === 'i' || ch === 'í' || ch === 'ï') {
+    if (ch === 'i') {
       out += 'ee';
       i += 1;
       continue;
     }
-    if (ch === 'a' || ch === 'á' || ch === 'ä') {
+    if (ch === 'a') {
       out += 'ah';
       i += 1;
       continue;
     }
-    if (ch === 'o' || ch === 'ó' || ch === 'ö') {
+    if (ch === 'o') {
       out += 'oh';
       i += 1;
       continue;
@@ -217,7 +230,7 @@ function adaptWordForEnglish(word: string): string {
 }
 
 function adaptWordForFrench(word: string): string {
-  // Français : neutralise les voyelles nasales (en/an/on -> ène/ane/one) en une passe
+  // Français : neutralise les voyelles nasales (en/an/on -> ène/ane/one) sur texte déjà désaccentué
   const lower = word.toLowerCase();
   let out = '';
   let i = 0;
@@ -226,8 +239,8 @@ function adaptWordForFrench(word: string): string {
     const ch = lower[i];
     const next = lower[i + 1];
     const afterNext = lower[i + 2];
-    const isNextVowel = next ? /[aáäeéëiíïoóöuúüy]/.test(next) : false;
-    const isAfterNextVowel = afterNext ? /[aáäeéëiíïoóöuúüy]/.test(afterNext) : false;
+    const isNextVowel = next ? /[aeiouy]/.test(next) : false;
+    const isAfterNextVowel = afterNext ? /[aeiouy]/.test(afterNext) : false;
 
     if (ch === 'q' && next === 'u') {
       out += 'kw';
@@ -240,43 +253,28 @@ function adaptWordForFrench(word: string): string {
       continue;
     }
     // Éviter la nasalisation française sur en/an/on suivis d'une consonne ou en fin de mot
-    if ((ch === 'e' || ch === 'ë' || ch === 'é') && next === 'n' && !isAfterNextVowel) {
+    if (ch === 'e' && next === 'n' && !isAfterNextVowel) {
       out += 'ène';
       i += afterNext === 'n' ? 3 : 2;
       continue;
     }
-    if ((ch === 'a' || ch === 'á' || ch === 'ä') && next === 'n' && !isAfterNextVowel) {
+    if (ch === 'a' && next === 'n' && !isAfterNextVowel) {
       out += 'ane';
       i += afterNext === 'n' ? 3 : 2;
       continue;
     }
-    if ((ch === 'o' || ch === 'ó' || ch === 'ö') && next === 'n' && !isAfterNextVowel) {
+    if (ch === 'o' && next === 'n' && !isAfterNextVowel) {
       out += 'one';
       i += afterNext === 'n' ? 3 : 2;
       continue;
     }
-    if (ch === 'u' || ch === 'ú' || ch === 'ü') {
+    if (ch === 'u') {
       out += 'ou';
       i += 1;
       continue;
     }
-    if (ch === 'e' || ch === 'ë' || ch === 'é') {
+    if (ch === 'e') {
       out += 'é';
-      i += 1;
-      continue;
-    }
-    if (ch === 'á' || ch === 'ä') {
-      out += 'a';
-      i += 1;
-      continue;
-    }
-    if (ch === 'í' || ch === 'ï') {
-      out += 'i';
-      i += 1;
-      continue;
-    }
-    if (ch === 'ó' || ch === 'ö') {
-      out += 'o';
       i += 1;
       continue;
     }
@@ -293,16 +291,12 @@ function adaptWordForFrench(word: string): string {
 }
 
 /**
- * Adapte l'orthographe eldaryenne selon la langue de la voix synthétique retenue.
+ * Supprime d'abord universellement tous les diacritiques et ponctuations parasites,
+ * puis adapte l'orthographe eldaryenne selon la langue de la voix synthétique retenue.
  */
 export function formatPhoneticForVoice(eldarienText: string, voiceLang = 'fi-FI'): string {
   const family = getVoiceFamily(voiceLang);
-  const cleaned = eldarienText
-    .replace(/\s*\/\s*/g, ', ')
-    .replace(/[’']/g, ' ')
-    .replace(/[-–—]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const cleaned = stripDiacriticsAndPunctuation(eldarienText);
 
   if (!cleaned) return '';
 
@@ -315,7 +309,9 @@ export function formatPhoneticForVoice(eldarienText: string, voiceLang = 'fi-FI'
       if (!core) return punct;
       if (family === 'fi') return `${adaptWordForFinnish(core)}${punct}`;
       if (family === 'en') return `${adaptWordForEnglish(core)}${punct}`;
-      return `${adaptWordForFrench(core)}${punct}`;
+      if (family === 'it') return `${adaptWordForItalian(core)}${punct}`;
+      if (family === 'fr') return `${adaptWordForFrench(core)}${punct}`;
+      return `${core.replace(/qu/gi, (x) => (x[0] === 'Q' ? 'Kw' : 'kw')).replace(/c/gi, (x) => (x === 'C' ? 'K' : 'k'))}${punct}`;
     })
     .join(' ')
     .replace(/\s+([.,!?;:])/g, '$1')
@@ -323,29 +319,13 @@ export function formatPhoneticForVoice(eldarienText: string, voiceLang = 'fi-FI'
 }
 
 /**
- * Conservé pour compatibilité : produit une transcription phonétique claire
- * (par défaut adaptée à une voix française si aucune langue n'est précisée).
+ * Conservé pour compatibilité : nettoie tous les diacritiques et ponctuations
+ * puis produit une forme phonétique universelle sans aucun signe spécial.
  */
-export function toPhoneticSpeech(eldarienText: string, pronunciationHint?: string): string {
-  const source = pronunciationHint && pronunciationHint.trim().length > 0
-    ? eldarienText
-    : eldarienText;
-  return source
-    .replace(/\s*\/\s*/g, ', ')
-    .replace(/[’']/g, '')
-    .replace(/[-–—]/g, ' ')
+export function toPhoneticSpeech(eldarienText: string, _pronunciationHint?: string): string {
+  return stripDiacriticsAndPunctuation(eldarienText)
     .replace(/qu/gi, 'kw')
     .replace(/c/gi, 'k')
-    .replace(/ë/gi, 'e')
-    .replace(/ä/gi, 'a')
-    .replace(/á/gi, 'a')
-    .replace(/é/gi, 'e')
-    .replace(/í/gi, 'i')
-    .replace(/ó/gi, 'o')
-    .replace(/ú/gi, 'u')
-    .replace(/ï/gi, 'i')
-    .replace(/ö/gi, 'o')
-    .replace(/ü/gi, 'u')
     .replace(/hr/gi, 'r')
     .replace(/hl/gi, 'l')
     .replace(/\s+/g, ' ')
