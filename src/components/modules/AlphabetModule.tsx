@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Eye, Sparkles, RefreshCw, CheckCircle2, XCircle } from 'lucide-react';
 import {
   LIRE_TENGWA_CARRIER,
@@ -12,21 +12,46 @@ import { LireTengwaGlyphDef, LexiconEntry } from '../../types/eldarien';
 import { speakEldarien } from '../../utils/phonetics';
 
 interface AlphabetModuleProps {
+  dictionary: LexiconEntry[];
   onQuizAnswer: (isCorrect: boolean, wordKey?: string, xpGain?: number) => void;
   onUnlockBadge: (badgeId: string) => void;
 }
 
-const QUIZ_POOL: LexiconEntry[] = LEXICON_160.filter(
-  (w) => !w.eldarien.includes('/') && !w.eldarien.includes(' ') && !w.eldarien.endsWith('-') && w.eldarien.length >= 3 && w.eldarien.length <= 9
-);
+function filterQuizWords(entries: LexiconEntry[]): LexiconEntry[] {
+  const seen = new Set<string>();
+  const result: LexiconEntry[] = [];
+  for (const w of entries) {
+    const key = w.eldarien.trim().toLowerCase();
+    if (
+      !seen.has(key) &&
+      !w.eldarien.includes('/') &&
+      !w.eldarien.includes(' ') &&
+      !w.eldarien.endsWith('-') &&
+      w.eldarien.length >= 3 &&
+      w.eldarien.length <= 9
+    ) {
+      seen.add(key);
+      result.push(w);
+    }
+  }
+  return result.length >= 4 ? result : LEXICON_160.filter(
+    (w) => !w.eldarien.includes('/') && !w.eldarien.includes(' ') && !w.eldarien.endsWith('-') && w.eldarien.length >= 3 && w.eldarien.length <= 9
+  );
+}
 
-function buildQuestion(exclude?: string): { target: LexiconEntry; options: LexiconEntry[] } {
-  const pool = QUIZ_POOL.filter((w) => w.eldarien !== exclude);
-  const target = pool[Math.floor(Math.random() * pool.length)] ?? QUIZ_POOL[0];
+function buildQuestion(
+  quizPool: LexiconEntry[],
+  exclude?: string
+): { target: LexiconEntry; options: LexiconEntry[] } {
+  const pool = quizPool.filter((w) => w.eldarien !== exclude);
+  const safePool = pool.length >= 4 ? pool : quizPool;
+  const target = safePool[Math.floor(Math.random() * safePool.length)] ?? quizPool[0];
   const distractors: LexiconEntry[] = [];
   const used = new Set([target.eldarien]);
-  while (distractors.length < 3) {
-    const candidate = QUIZ_POOL[Math.floor(Math.random() * QUIZ_POOL.length)];
+  let attempts = 0;
+  while (distractors.length < 3 && attempts < quizPool.length * 2) {
+    attempts += 1;
+    const candidate = quizPool[Math.floor(Math.random() * quizPool.length)];
     if (!used.has(candidate.eldarien)) {
       used.add(candidate.eldarien);
       distractors.push(candidate);
@@ -37,16 +62,25 @@ function buildQuestion(exclude?: string): { target: LexiconEntry; options: Lexic
 }
 
 export const AlphabetModule: React.FC<AlphabetModuleProps> = ({
+  dictionary,
   onQuizAnswer,
   onUnlockBadge,
 }) => {
   const [selectedGlyph, setSelectedGlyph] = useState<LireTengwaGlyphDef>(LIRE_TENGWA_CONSONANTS[0]);
   const [viewMode, setViewMode] = useState<'table' | 'decryption'>('table');
 
-  const [question, setQuestion] = useState(() => buildQuestion());
+  const quizPool = useMemo(() => filterQuizWords(dictionary), [dictionary]);
+
+  const [question, setQuestion] = useState(() => buildQuestion(quizPool));
   const [picked, setPicked] = useState<string | null>(null);
   const [sessionWins, setSessionWins] = useState(0);
   const [dictationMode, setDictationMode] = useState(false);
+
+  useEffect(() => {
+    if (picked === null && quizPool.length > 0 && !quizPool.some((w) => w.eldarien === question.target.eldarien)) {
+      setQuestion(buildQuestion(quizPool));
+    }
+  }, [quizPool, picked, question.target.eldarien]);
 
   const allGlyphs = useMemo(
     () => [...LIRE_TENGWA_VOWELS, LIRE_TENGWA_CARRIER, ...LIRE_TENGWA_CONSONANTS],
@@ -72,7 +106,7 @@ export const AlphabetModule: React.FC<AlphabetModuleProps> = ({
 
   const handleNextQuestion = () => {
     setPicked(null);
-    setQuestion(buildQuestion(question.target.eldarien));
+    setQuestion(buildQuestion(quizPool, question.target.eldarien));
   };
 
   return (

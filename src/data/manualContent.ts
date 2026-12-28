@@ -38,6 +38,7 @@ export interface SentenceExercise {
   frenchPrompt: string;
   expectedTokens: string[];
   distractors: string[];
+  tokenTranslations: Record<string, string>;
   hint: string;
   explanation: string;
 }
@@ -331,6 +332,16 @@ export const SENTENCE_EXERCISES: SentenceExercise[] = [
     frenchPrompt: 'Une belle étoile brille dans le ciel.',
     expectedTokens: ['Elen', 'vanya', 'sila', 'mi', 'menel'],
     distractors: ['morna', 'ú', 'anar'],
+    tokenTranslations: {
+      Elen: 'étoile',
+      vanya: 'belle / beau',
+      sila: 'brille',
+      mi: 'dans',
+      menel: 'ciel',
+      morna: 'sombre',
+      ú: 'ne… pas',
+      anar: 'soleil',
+    },
     hint: 'Ordre SVO : Nom + Adjectif (elen vanya) puis verbe au présent.',
     explanation: 'En Eldariën, l’adjectif se place toujours après le nom : « elen vanya » (étoile belle).',
   },
@@ -339,6 +350,16 @@ export const SENTENCE_EXERCISES: SentenceExercise[] = [
     frenchPrompt: 'Nos amis chanteront avec joie.',
     expectedTokens: ['Meldor', 'mën', 'liruva', 'as', 'alassë'],
     distractors: ['liranë', 'ú', 'sívë'],
+    tokenTranslations: {
+      Meldor: 'amis',
+      mën: 'nos / notre',
+      liruva: 'chanteront',
+      as: 'avec',
+      alassë: 'joie',
+      liranë: 'chantaient',
+      ú: 'ne… pas',
+      sívë: 'paix',
+    },
     hint: 'Pluriel de meldo → meldor (voyelle + -r) et futur en -uva.',
     explanation: 'Le futur invariable se forme avec -uva sur le radical : liruva (chanteront).',
   },
@@ -347,6 +368,14 @@ export const SENTENCE_EXERCISES: SentenceExercise[] = [
     frenchPrompt: 'Ne crains pas l’ombre.',
     expectedTokens: ['Ú', 'caurëa', 'lómin'],
     distractors: ['anar', 'cé', 'vanya'],
+    tokenTranslations: {
+      Ú: 'ne… pas',
+      caurëa: 'crains',
+      lómin: 'ombre',
+      anar: 'soleil',
+      cé: 'si / pourrait',
+      vanya: 'beau / belle',
+    },
     hint: 'La négation place simplement « ú » devant le verbe.',
     explanation: 'La particule ú devant le verbe exprime la négation absolue sans modifier la terminaison verbale.',
   },
@@ -355,6 +384,15 @@ export const SENTENCE_EXERCISES: SentenceExercise[] = [
     frenchPrompt: 'Pour apprendre le savoir des livres.',
     expectedTokens: ['An', 'istatë', 'nólë', 'parmar'],
     distractors: ['tanina', 'ú', 'lúmë'],
+    tokenTranslations: {
+      An: 'pour',
+      istatë: 'apprendre',
+      nólë: 'savoir',
+      parmar: 'livres',
+      tanina: 'forgé / créé',
+      ú: 'ne… pas',
+      lúmë: 'temps',
+    },
     hint: 'Infinitif de but : « An » + radical + « -të ». Pluriel de parma → parmar.',
     explanation: 'An istatë traduit « pour apprendre » et le pluriel de parma (voyelle finale) prend -r : parmar.',
   },

@@ -11,7 +11,7 @@ import { AudioButtons } from '../AudioButtons';
 
 interface DictionaryStudioModuleProps {
   dictionary: LexiconEntry[];
-  isCustomDictionary: boolean;
+  dictionarySource: 'builtin' | 'public' | 'custom';
   isDark: boolean;
   csvFeedback: string | null;
   onImportCsvClick: () => void;
@@ -31,7 +31,7 @@ const PAGE_SIZE = 40;
 
 export const DictionaryStudioModule: React.FC<DictionaryStudioModuleProps> = ({
   dictionary,
-  isCustomDictionary,
+  dictionarySource,
   isDark,
   csvFeedback,
   onImportCsvClick,
@@ -104,7 +104,13 @@ export const DictionaryStudioModule: React.FC<DictionaryStudioModuleProps> = ({
             Grand Dictionnaire &amp; Studio Lirë-tengwa
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Explorez {dictionary.length} entrées {isCustomDictionary ? 'issues de votre CSV importé' : 'du lexique intégré'} ou tracez vos propres phrases en PNG haute résolution.
+            Explorez les {dictionary.length.toLocaleString('fr-FR')} entrées{' '}
+            {dictionarySource === 'custom'
+              ? 'de votre CSV importé'
+              : dictionarySource === 'public'
+              ? 'du grand dictionnaire officiel'
+              : 'du lexique intégré'}{' '}
+            ou tracez vos propres phrases en PNG haute résolution.
           </p>
         </div>
 
@@ -164,14 +170,14 @@ export const DictionaryStudioModule: React.FC<DictionaryStudioModuleProps> = ({
                 <Upload className="w-3.5 h-3.5 text-[#b45309] dark:text-[#f59e0b]" />
                 Importer un CSV
               </button>
-              {isCustomDictionary && (
+              {dictionarySource === 'custom' && (
                 <button
                   type="button"
                   onClick={onResetDictionary}
                   className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer min-h-[42px]"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  Lexique intégré
+                  Dictionnaire officiel
                 </button>
               )}
             </div>

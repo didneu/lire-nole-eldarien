@@ -7,25 +7,36 @@ import {
   PHONETIC_RULES,
   STRESS_RULES,
 } from '../data/manualContent';
-import { LEXICON_160, VOCAB_CATEGORIES } from '../data/lexicon160';
+import { LEXICON_160 } from '../data/lexicon160';
+import { ALL_VOCAB_CATEGORIES, categorizeLexiconEntry } from './lexiconCategorizer';
+import { LexiconEntry } from '../types/eldarien';
 import { conjugateVerb } from './grammarEngine';
 import { LIRE_TENGWA_CONSONANTS, LIRE_TENGWA_VOWELS } from './lireTengwa';
 
+export const OFFICIAL_MANUAL_PDF_URL = `${import.meta.env.BASE_URL}data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf`;
+export const OFFICIAL_DICTIONARY_CSV_URL = `${import.meta.env.BASE_URL}data/Dictionnaire_Eldarien_Complet.csv`;
+
+function formatPdfCount(count: number): string {
+  return count.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ');
+}
+
 /**
- * Génère et télécharge directement une édition PDF complète du manuel officiel
- * si le fichier statique public/data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf n'est pas présent.
+ * Télécharge directement le fichier officiel public/data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf.
+ * En cas d'indisponibilité réseau, génère automatiquement une édition PDF de secours via jsPDF.
  */
-export async function downloadOfficialManualPdf(): Promise<'static' | 'generated'> {
-  const staticPdfUrl = `${import.meta.env.BASE_URL}data/Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf`;
+export async function downloadOfficialManualPdf(
+  entries: LexiconEntry[] = LEXICON_160
+): Promise<'static' | 'generated'> {
   try {
-    const res = await fetch(staticPdfUrl, {
+    const res = await fetch(OFFICIAL_MANUAL_PDF_URL, {
       method: 'HEAD',
     });
     const contentType = res.headers.get('content-type') ?? '';
-    if (res.ok && contentType.includes('pdf')) {
+    if (res.ok && (contentType.includes('pdf') || contentType === '')) {
       const a = document.createElement('a');
-      a.href = staticPdfUrl;
+      a.href = OFFICIAL_MANUAL_PDF_URL;
       a.download = 'Manuel_Officiel_Eldarien_Lire_Tengwa_v2.pdf';
+      a.rel = 'noopener';
       a.click();
       return 'static';
     }
@@ -63,8 +74,9 @@ export async function downloadOfficialManualPdf(): Promise<'static' | 'generated
     145,
     { align: 'center' }
   );
+  const countLabel = formatPdfCount(entries.length);
   doc.text(
-    'Partie II : Grammaire, 8 Formes verbales, 8 Affixes & Lexique essentiel (160 mots)',
+    `Partie II : Grammaire, 8 Formes verbales, 8 Affixes & Dictionnaire (${countLabel} mots)`,
     pageWidth / 2,
     154,
     { align: 'center' }
@@ -176,22 +188,25 @@ export async function downloadOfficialManualPdf(): Promise<'static' | 'generated
     headStyles: { fillColor: [180, 83, 9], textColor: [255, 255, 255] },
   });
 
-  // Pages suivantes : Lexique essentiel des 160 mots
+  // Pages suivantes : Lexique complet du dictionnaire actif
   doc.addPage();
   doc.setFont('times', 'bold');
   doc.setFontSize(18);
-  doc.text('Lexique Essentiel du Manuel (160 mots)', 16, 20);
+  doc.text(`Lexique du Dictionnaire (${countLabel} mots)`, 16, 20);
 
   autoTable(doc, {
     startY: 26,
     head: [['Categorie', 'Francais', 'Eldarien', 'Prononciation', 'Origine']],
-    body: LEXICON_160.map((w) => [
-      VOCAB_CATEGORIES.find((c) => c.id === w.category)?.label ?? '',
-      w.french,
-      w.eldarien,
-      w.pronunciation,
-      w.sourceLang,
-    ]),
+    body: entries.map((w) => {
+      const catId = categorizeLexiconEntry(w);
+      return [
+        ALL_VOCAB_CATEGORIES.find((c) => c.id === catId)?.label ?? '-',
+        w.french,
+        w.eldarien,
+        w.pronunciation,
+        w.sourceLang,
+      ];
+    }),
     styles: { fontSize: 7.5, cellPadding: 1.8 },
     headStyles: { fillColor: [30, 41, 59], textColor: [250, 246, 238] },
   });

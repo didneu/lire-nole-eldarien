@@ -1,11 +1,12 @@
 import React from 'react';
 import { Moon, Sun, Menu, X } from 'lucide-react';
 import { ModuleId } from '../types/eldarien';
+import { VoiceSettingsPopover } from './VoiceSettingsPopover';
 
 export const MODULE_NAV: Array<{ id: ModuleId; label: string; shortLabel: string; index: string }> = [
   { id: 'manuel', label: 'Manuel', shortLabel: 'Manuel', index: '01' },
   { id: 'alphabet', label: 'Alphabet', shortLabel: 'Alphabet', index: '02' },
-  { id: 'vocabulaire', label: '160 Mots', shortLabel: 'Lexique', index: '03' },
+  { id: 'vocabulaire', label: 'Lexique', shortLabel: 'Lexique', index: '03' },
   { id: 'grammaire', label: 'Grammaire', shortLabel: 'Grammaire', index: '04' },
   { id: 'forge', label: 'Atelier', shortLabel: 'Atelier', index: '05' },
   { id: 'dictionnaire', label: 'Dictionnaire', shortLabel: 'Dico', index: '06' },
@@ -13,6 +14,7 @@ export const MODULE_NAV: Array<{ id: ModuleId; label: string; shortLabel: string
 
 interface TopBarProps {
   activeModule: ModuleId;
+  dictionaryCount: number;
   onSelectModule: (moduleId: ModuleId) => void;
   isDark: boolean;
   onToggleTheme: () => void;
@@ -22,12 +24,18 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeModule,
+  dictionaryCount,
   onSelectModule,
   isDark,
   onToggleTheme,
   mobileMenuOpen,
   onToggleMobileMenu,
 }) => {
+  const getNavLabel = (mod: (typeof MODULE_NAV)[number]) =>
+    mod.id === 'vocabulaire'
+      ? `${dictionaryCount.toLocaleString('fr-FR')} mots`
+      : mod.label;
+
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--border-hairline)] bg-[#faf6ee]/95 dark:bg-[#0f172a]/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-6">
@@ -35,7 +43,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectModule('manuel')}
-          className="font-display text-[15px] sm:text-xl font-bold tracking-tight text-[#1e293b] dark:text-[#f3ede0] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded"
+          className="font-display text-[14px] sm:text-xl font-bold tracking-tight text-[#1e293b] dark:text-[#f3ede0] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 rounded"
         >
           Lirë-Nólë : Apprendre l&apos;Eldariën
         </button>
@@ -55,7 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     : 'text-[#475569] dark:text-slate-300 hover:text-[#1e293b] dark:hover:text-white'
                 }`}
               >
-                {mod.label}
+                {getNavLabel(mod)}
                 {active && (
                   <span
                     aria-hidden="true"
@@ -67,8 +75,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        {/* Zone 3 : Single primary action (theme toggle) + mobile menu button */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Zone 3 : Voice settings + theme toggle + mobile menu button */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <VoiceSettingsPopover />
           <button
             type="button"
             onClick={onToggleTheme}
@@ -114,7 +123,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 }`}
               >
                 <span className="font-mono text-xs opacity-60 mr-1.5">{mod.index}</span>
-                {mod.label}
+                {getNavLabel(mod)}
               </button>
             );
           })}

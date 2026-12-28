@@ -72,7 +72,7 @@ export const ProgressStrip: React.FC<ProgressStripProps> = ({
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <BookCheck className="w-3.5 h-3.5 text-[#d97706] dark:text-[#f59e0b]" />
             <span className="font-mono font-medium text-[var(--text-primary)] tabular-nums">
-              {progress.masteredWords.length}/160
+              {progress.masteredWords.length.toLocaleString('fr-FR')}/{dictionaryCount.toLocaleString('fr-FR')}
             </span>
             <span>mots</span>
           </span>
@@ -102,7 +102,7 @@ export const ProgressStrip: React.FC<ProgressStripProps> = ({
             className="hidden md:inline-flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[#b45309] dark:hover:text-[#f59e0b] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-            <span className="font-mono tabular-nums">{dictionaryCount}</span>
+            <span className="font-mono tabular-nums">{dictionaryCount.toLocaleString('fr-FR')}</span>
             <span>{isCustomDictionary ? 'entrées (CSV)' : 'entrées'}</span>
           </button>
         </div>

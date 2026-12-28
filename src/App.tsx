@@ -10,6 +10,7 @@ import { DictionaryStudioModule } from './components/modules/DictionaryStudioMod
 import { LexiconEntry, ModuleId, UserProgress } from './types/eldarien';
 import { BUILTIN_DICTIONARY } from './data/dictionaryBuiltIn';
 import { parseEldarienCsv } from './utils/csvParser';
+import { OFFICIAL_DICTIONARY_CSV_URL } from './utils/pdfGenerator';
 import {
   applyQuizResult,
   loadProgress,
@@ -18,6 +19,8 @@ import {
   STORAGE_KEY_THEME,
   unlockBadge,
 } from './utils/progress';
+
+type DictSource = 'builtin' | 'public' | 'custom';
 
 function loadInitialTheme(): boolean {
   if (typeof window === 'undefined') return false;
@@ -28,19 +31,19 @@ function loadInitialTheme(): boolean {
   }
 }
 
-function loadInitialDictionary(): { entries: LexiconEntry[]; isCustom: boolean } {
+function loadInitialDictionary(): { entries: LexiconEntry[]; source: DictSource } {
   if (typeof window === 'undefined') {
-    return { entries: BUILTIN_DICTIONARY, isCustom: false };
+    return { entries: BUILTIN_DICTIONARY, source: 'builtin' };
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY_CUSTOM_CSV);
-    if (!raw) return { entries: BUILTIN_DICTIONARY, isCustom: false };
+    if (!raw) return { entries: BUILTIN_DICTIONARY, source: 'builtin' };
     const parsed = parseEldarienCsv(raw);
-    if (parsed.length > 0) return { entries: parsed, isCustom: true };
+    if (parsed.length > 0) return { entries: parsed, source: 'custom' };
   } catch {
-    // Fallback to built-in lexicon
+    // Fallback to built-in lexicon until public CSV loads
   }
-  return { entries: BUILTIN_DICTIONARY, isCustom: false };
+  return { entries: BUILTIN_DICTIONARY, source: 'builtin' };
 }
 
 export function App() {
@@ -51,6 +54,34 @@ export function App() {
   const [dictState, setDictState] = useState(loadInitialDictionary);
   const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadOfficialPublicDictionary = async (showFeedback = false) => {
+    try {
+      const res = await fetch(OFFICIAL_DICTIONARY_CSV_URL);
+      if (!res.ok) return false;
+      const text = await res.text();
+      const parsed = parseEldarienCsv(text);
+      if (parsed.length > 0) {
+        setDictState({ entries: parsed, source: 'public' });
+        if (showFeedback) {
+          setCsvFeedback(
+            `Dictionnaire officiel chargé (${parsed.length.toLocaleString('fr-FR')} entrées).`
+          );
+        }
+        return true;
+      }
+    } catch {
+      // Keep built-in lexicon silently if offline/missing
+    }
+    return false;
+  };
+
+  useEffect(() => {
+    if (dictState.source === 'builtin') {
+      void loadOfficialPublicDictionary(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -128,14 +159,14 @@ export function App() {
         setCsvFeedback('Aucune entrée valide détectée (format attendu : UTF-8, séparateur « ; », 5 ou 6 colonnes).');
         return;
       }
-      setDictState({ entries, isCustom: true });
+      setDictState({ entries, source: 'custom' });
       setActiveModule('dictionnaire');
-      setCsvFeedback(`${entries.length} entrées chargées depuis ${file.name}.`);
+      setCsvFeedback(`${entries.length.toLocaleString('fr-FR')} entrées chargées depuis ${file.name}.`);
       try {
         window.localStorage.setItem(STORAGE_KEY_CUSTOM_CSV, text);
       } catch {
         setCsvFeedback(
-          `${entries.length} entrées chargées pour cette session (fichier trop volumineux pour le stockage local).`
+          `${entries.length.toLocaleString('fr-FR')} entrées chargées pour cette session (fichier trop volumineux pour le stockage local).`
         );
       }
     };
@@ -149,8 +180,8 @@ export function App() {
     } catch {
       // ignore
     }
-    setDictState({ entries: BUILTIN_DICTIONARY, isCustom: false });
-    setCsvFeedback('Lexique intégré restauré.');
+    setDictState({ entries: BUILTIN_DICTIONARY, source: 'builtin' });
+    void loadOfficialPublicDictionary(true);
   };
 
   return (
@@ -167,6 +198,7 @@ export function App() {
 
       <TopBar
         activeModule={activeModule}
+        dictionaryCount={dictState.entries.length}
         onSelectModule={handleSelectModule}
         isDark={isDark}
         onToggleTheme={() => setIsDark((prev) => !prev)}
@@ -177,13 +209,14 @@ export function App() {
       <ProgressStrip
         progress={progress}
         dictionaryCount={dictState.entries.length}
-        isCustomDictionary={dictState.isCustom}
+        isCustomDictionary={dictState.source === 'custom'}
         onImportCsvClick={handleImportCsvClick}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {activeModule === 'manuel' && (
           <ManualModule
+            dictionary={dictState.entries}
             onNavigate={handleSelectModule}
             isCompleted={progress.completedModules.includes('manuel')}
             onCompleteManual={() => handleUnlockBadge('scribe_genese', 'manuel')}
@@ -191,12 +224,14 @@ export function App() {
         )}
         {activeModule === 'alphabet' && (
           <AlphabetModule
+            dictionary={dictState.entries}
             onQuizAnswer={handleQuizAnswer}
             onUnlockBadge={(id) => handleUnlockBadge(id, 'alphabet')}
           />
         )}
         {activeModule === 'vocabulaire' && (
           <VocabularyModule
+            dictionary={dictState.entries}
             masteredWords={progress.masteredWords}
             reviewQueue={progress.reviewQueue}
             onQuizAnswer={handleQuizAnswer}
@@ -206,6 +241,7 @@ export function App() {
         )}
         {activeModule === 'grammaire' && (
           <GrammarModule
+            dictionary={dictState.entries}
             onQuizAnswer={handleQuizAnswer}
             onUnlockBadge={(id) => handleUnlockBadge(id, 'grammaire')}
           />
@@ -220,7 +256,7 @@ export function App() {
         {activeModule === 'dictionnaire' && (
           <DictionaryStudioModule
             dictionary={dictState.entries}
-            isCustomDictionary={dictState.isCustom}
+            dictionarySource={dictState.source}
             isDark={isDark}
             csvFeedback={csvFeedback}
             onImportCsvClick={handleImportCsvClick}

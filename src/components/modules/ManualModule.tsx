@@ -1,22 +1,24 @@
 import React, { useState } from 'react';
-import { Download, ArrowRight, Check, ZoomIn, X } from 'lucide-react';
+import { Download, ArrowRight, Check, ZoomIn, X, BookOpen } from 'lucide-react';
 import { DESIGN_CRITERIA, OFFICIAL_MOTTO, PHONETIC_RULES, STRESS_RULES } from '../../data/manualContent';
-import { downloadOfficialManualPdf } from '../../utils/pdfGenerator';
+import { downloadOfficialManualPdf, OFFICIAL_MANUAL_PDF_URL } from '../../utils/pdfGenerator';
 import { LireTengwaRenderer } from '../LireTengwaRenderer';
 import { AudioButtons } from '../AudioButtons';
-import { ModuleId } from '../../types/eldarien';
+import { LexiconEntry, ModuleId } from '../../types/eldarien';
 
 import heroManuscritImg from '../../assets/images/hero_manuscrit_astronomie_1798413621216.jpg';
 import plancheAlphabetImg from '../../assets/images/planche_alphabet_lire_tengwa_1798413619916.jpg';
 import specimenParcheminImg from '../../assets/images/specimen_parchemin_lire_tengwa_1798413619635.jpg';
 
 interface ManualModuleProps {
+  dictionary?: LexiconEntry[];
   onNavigate: (moduleId: ModuleId) => void;
   isCompleted: boolean;
   onCompleteManual: () => void;
 }
 
 export const ManualModule: React.FC<ManualModuleProps> = ({
+  dictionary,
   onNavigate,
   isCompleted,
   onCompleteManual,
@@ -29,7 +31,7 @@ export const ManualModule: React.FC<ManualModuleProps> = ({
     setPdfLoading(true);
     setPdfFeedback(null);
     try {
-      const mode = await downloadOfficialManualPdf();
+      const mode = await downloadOfficialManualPdf(dictionary);
       onCompleteManual();
       setPdfFeedback(
         mode === 'static'
@@ -87,7 +89,17 @@ export const ManualModule: React.FC<ManualModuleProps> = ({
                 <span>{pdfLoading ? 'Préparation…' : 'Manuel officiel PDF'}</span>
               </button>
             </div>
-            <div>
+            <div className="flex flex-wrap items-center gap-4">
+              <a
+                href={OFFICIAL_MANUAL_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onCompleteManual}
+                className="inline-flex items-center gap-1.5 py-1 text-xs font-medium text-[#b45309] dark:text-[#f59e0b] hover:underline transition-colors"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Ouvrir le PDF officiel</span>
+              </a>
               <button
                 type="button"
                 onClick={onCompleteManual}

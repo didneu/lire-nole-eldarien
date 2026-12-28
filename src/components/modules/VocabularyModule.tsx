@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Layers, HelpCircle, ChevronLeft, ChevronRight, Check, RotateCcw, CheckCircle2, XCircle } from 'lucide-react';
-import { LEXICON_160, VOCAB_CATEGORIES } from '../../data/lexicon160';
+import { LEXICON_160 } from '../../data/lexicon160';
+import { ALL_VOCAB_CATEGORIES, categorizeDictionary } from '../../utils/lexiconCategorizer';
 import { LexiconEntry, VocabCategoryId } from '../../types/eldarien';
 import { LireTengwaRenderer } from '../LireTengwaRenderer';
 import { AudioButtons } from '../AudioButtons';
 
 interface VocabularyModuleProps {
+  dictionary: LexiconEntry[];
   masteredWords: string[];
   reviewQueue: string[];
   onQuizAnswer: (isCorrect: boolean, wordKey?: string, xpGain?: number) => void;
@@ -13,44 +15,72 @@ interface VocabularyModuleProps {
   onMarkReview: (wordKey: string) => void;
 }
 
+const PREVIEW_PAGE_SIZE = 40;
+
+type FilterCat = 'all' | VocabCategoryId | 'review';
+
 export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
+  dictionary,
   masteredWords,
   reviewQueue,
   onQuizAnswer,
   onMarkMastered,
   onMarkReview,
 }) => {
-  const [selectedCat, setSelectedCat] = useState<VocabCategoryId | 'review'>('nature');
+  const [selectedCat, setSelectedCat] = useState<FilterCat>('all');
   const [mode, setMode] = useState<'flashcards' | 'quiz'>('flashcards');
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PREVIEW_PAGE_SIZE);
 
   // Quiz state
   const [quizIndex, setQuizIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [quizSeed, setQuizSeed] = useState(0);
 
-  const activeWords: LexiconEntry[] = useMemo(() => {
-    if (selectedCat === 'review') {
-      const queued = LEXICON_160.filter((w) => reviewQueue.includes(w.eldarien));
-      return queued.length > 0 ? queued : LEXICON_160.slice(0, 10);
+  // Classify every entry of the active dictionary into one of the 12 semantic categories
+  const enrichedDictionary: LexiconEntry[] = useMemo(() => {
+    const source = dictionary.length > 0 ? dictionary : LEXICON_160;
+    return categorizeDictionary(source);
+  }, [dictionary]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<VocabCategoryId, number>();
+    for (const entry of enrichedDictionary) {
+      if (entry.category) {
+        counts.set(entry.category, (counts.get(entry.category) ?? 0) + 1);
+      }
     }
-    return LEXICON_160.filter((w) => w.category === selectedCat);
-  }, [selectedCat, reviewQueue]);
+    return counts;
+  }, [enrichedDictionary]);
+
+  const activeWords: LexiconEntry[] = useMemo(() => {
+    if (selectedCat === 'all') return enrichedDictionary;
+    if (selectedCat === 'review') {
+      const queued = enrichedDictionary.filter((w) => reviewQueue.includes(w.eldarien));
+      return queued.length > 0 ? queued : enrichedDictionary.slice(0, 10);
+    }
+    const filtered = enrichedDictionary.filter((w) => w.category === selectedCat);
+    return filtered.length > 0 ? filtered : enrichedDictionary;
+  }, [enrichedDictionary, selectedCat, reviewQueue]);
 
   const safeCardIndex = Math.min(cardIndex, Math.max(0, activeWords.length - 1));
-  const currentCard = activeWords[safeCardIndex] ?? LEXICON_160[0];
+  const currentCard = activeWords[safeCardIndex] ?? enrichedDictionary[0];
 
-  const quizTarget = activeWords[quizIndex % activeWords.length] ?? LEXICON_160[0];
+  const quizTarget = activeWords[quizIndex % activeWords.length] ?? enrichedDictionary[0];
 
   const quizOptions = useMemo(() => {
+    const pool = enrichedDictionary;
     const distractors: LexiconEntry[] = [];
     const used = new Set([quizTarget.french]);
     // Seeded pseudo-shuffle so options remain stable until advancing
-    let cursor = (quizSeed * 17 + quizIndex * 13 + 7) % LEXICON_160.length;
-    while (distractors.length < 3 && distractors.length < LEXICON_160.length - 1) {
-      const candidate = LEXICON_160[cursor % LEXICON_160.length];
-      cursor += 19;
+    let cursor = (quizSeed * 17 + quizIndex * 13 + 7) % pool.length;
+    const step = pool.length > 50 ? Math.max(19, Math.floor(pool.length / 37)) : 19;
+    let attempts = 0;
+    while (distractors.length < 3 && distractors.length < pool.length - 1 && attempts < pool.length * 2) {
+      const candidate = pool[cursor % pool.length];
+      cursor += step;
+      attempts += 1;
       if (!used.has(candidate.french)) {
         used.add(candidate.french);
         distractors.push(candidate);
@@ -59,14 +89,15 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
     return [...distractors, quizTarget].sort((a, b) =>
       (a.eldarien + quizSeed).localeCompare(b.eldarien + quizSeed)
     );
-  }, [quizTarget, quizIndex, quizSeed]);
+  }, [enrichedDictionary, quizTarget, quizIndex, quizSeed]);
 
-  const switchCategory = (cat: VocabCategoryId | 'review') => {
+  const switchCategory = (cat: FilterCat) => {
     setSelectedCat(cat);
     setCardIndex(0);
     setFlipped(false);
     setQuizIndex(0);
     setPicked(null);
+    setVisibleCount(PREVIEW_PAGE_SIZE);
   };
 
   const handleNextCard = () => {
@@ -91,8 +122,11 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
     setQuizSeed((prev) => prev + 1);
   };
 
-  const categoryDef = VOCAB_CATEGORIES.find((c) => c.id === selectedCat);
+  const categoryDef = ALL_VOCAB_CATEGORIES.find((c) => c.id === selectedCat);
   const categoryMasteredCount = activeWords.filter((w) => masteredWords.includes(w.eldarien)).length;
+  const totalCount = enrichedDictionary.length;
+  const visibleWords = activeWords.slice(0, visibleCount);
+  const remainingWords = Math.max(0, activeWords.length - visibleCount);
 
   return (
     <div className="space-y-8">
@@ -100,13 +134,13 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
       <div className="border-b border-[var(--border-hairline)] pb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="font-mono text-xs uppercase tracking-[0.16em] text-[#b45309] dark:text-[#f59e0b]">
-            Module 03 · Lexique essentiel du Manuel
+            Module 03 · Lexique complet du dictionnaire
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-bold text-[var(--text-primary)]">
-            Les 160 mots-clés
+            Les {totalCount.toLocaleString('fr-FR')} mots du dictionnaire
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            8 catégories thématiques (20 mots par thème) avec cartes mémoire à retournement 3D et quiz à répétition espacée.
+            Intégralité des {totalCount.toLocaleString('fr-FR')} entrées classées dans {ALL_VOCAB_CATEGORIES.length} catégories thématiques avec cartes mémoire 3D et quiz à répétition espacée.
           </p>
         </div>
 
@@ -143,6 +177,17 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
 
       {/* Category tabs */}
       <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => switchCategory('all')}
+          className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap min-h-[38px] tabular-nums ${
+            selectedCat === 'all'
+              ? 'border-[#1e293b] dark:border-[#f59e0b] bg-[#1e293b] dark:bg-[#f59e0b] text-[#faf6ee] dark:text-[#0f172a]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-amber-600/50'
+          }`}
+        >
+          Tout le dictionnaire ({totalCount.toLocaleString('fr-FR')})
+        </button>
         {reviewQueue.length > 0 && (
           <button
             type="button"
@@ -156,20 +201,22 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
             À revoir ({reviewQueue.length})
           </button>
         )}
-        {VOCAB_CATEGORIES.map((cat) => {
+        {ALL_VOCAB_CATEGORIES.map((cat) => {
           const active = selectedCat === cat.id;
+          const count = categoryCounts.get(cat.id) ?? 0;
           return (
             <button
               key={cat.id}
               type="button"
               onClick={() => switchCategory(cat.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap min-h-[38px] ${
+              title={cat.description}
+              className={`px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap min-h-[38px] tabular-nums ${
                 active
                   ? 'border-[#1e293b] dark:border-[#f59e0b] bg-[#1e293b] dark:bg-[#f59e0b] text-[#faf6ee] dark:text-[#0f172a]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-amber-600/50'
               }`}
             >
-              {cat.label}
+              {cat.label} ({count.toLocaleString('fr-FR')})
             </button>
           );
         })}
@@ -177,18 +224,32 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
 
       {/* Active category summary */}
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <div>
-          <span className="font-display text-xl font-semibold text-[var(--text-primary)]">
-            {selectedCat === 'review' ? 'File de révision espacée' : categoryDef?.label}
-          </span>
-          {categoryDef && (
-            <span className="font-display italic text-[#b45309] dark:text-[#f59e0b] ml-2">
-              {categoryDef.eldarienName}
+        <div className="space-y-0.5">
+          <div>
+            <span className="font-display text-xl font-semibold text-[var(--text-primary)]">
+              {selectedCat === 'all'
+                ? 'Dictionnaire complet'
+                : selectedCat === 'review'
+                ? 'File de révision espacée'
+                : categoryDef?.label}
             </span>
+            {selectedCat === 'all' && (
+              <span className="font-display italic text-[#b45309] dark:text-[#f59e0b] ml-2">
+                {totalCount.toLocaleString('fr-FR')} entrées
+              </span>
+            )}
+            {categoryDef && (
+              <span className="font-display italic text-[#b45309] dark:text-[#f59e0b] ml-2">
+                {categoryDef.eldarienName}
+              </span>
+            )}
+          </div>
+          {categoryDef && (
+            <p className="text-xs text-[var(--text-muted)]">{categoryDef.description}</p>
           )}
         </div>
         <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
-          {categoryMasteredCount}/{activeWords.length} maîtrisés dans ce thème
+          {categoryMasteredCount.toLocaleString('fr-FR')}/{activeWords.length.toLocaleString('fr-FR')} maîtrisés {selectedCat === 'all' ? 'au total' : 'dans ce thème'}
         </span>
       </div>
 
@@ -215,7 +276,7 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
               <div className="flashcard-face parchment-stage rounded-2xl p-8 flex flex-col justify-between min-h-[340px]">
                 <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)] font-mono">
                   <span className="tabular-nums">
-                    Carte {safeCardIndex + 1} / {activeWords.length}
+                    Carte {(safeCardIndex + 1).toLocaleString('fr-FR')} / {activeWords.length.toLocaleString('fr-FR')}
                   </span>
                   <span>
                     {masteredWords.includes(currentCard.eldarien) ? 'Maîtrisé' : 'Cliquez pour révéler'}
@@ -323,15 +384,15 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
             </button>
           </div>
 
-          {/* Compact category reference list */}
-          <div className="border-t border-[var(--border-hairline)] pt-6">
-            <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)] mb-3">
-              Aperçu des mots du thème ({activeWords.length})
+          {/* Compact category reference list with pagination */}
+          <div className="border-t border-[var(--border-hairline)] pt-6 space-y-4">
+            <h3 className="font-mono text-xs uppercase tracking-[0.14em] text-[var(--text-muted)] tabular-nums">
+              Aperçu des mots {selectedCat === 'all' ? 'du dictionnaire' : 'du thème'} ({activeWords.length.toLocaleString('fr-FR')})
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 divide-y divide-[var(--border-hairline)]/60">
-              {activeWords.map((w, idx) => (
+              {visibleWords.map((w, idx) => (
                 <button
-                  key={`${w.eldarien}-${w.french}`}
+                  key={`${w.eldarien}-${w.french}-${idx}`}
                   type="button"
                   onClick={() => {
                     setCardIndex(idx);
@@ -353,6 +414,17 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
                 </button>
               ))}
             </div>
+            {remainingWords > 0 && (
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + PREVIEW_PAGE_SIZE)}
+                  className="px-4 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-card)] text-xs font-medium text-[var(--text-primary)] hover:border-amber-600/60 transition-colors cursor-pointer min-h-[38px] tabular-nums"
+                >
+                  Afficher {Math.min(PREVIEW_PAGE_SIZE, remainingWords)} mots de plus ({remainingWords.toLocaleString('fr-FR')} restants)
+                </button>
+              </div>
+            )}
           </div>
         </div>
       ) : (

@@ -9,10 +9,14 @@ export type ModuleId =
 export type VocabCategoryId =
   | 'pronoms'
   | 'nature'
+  | 'cosmos'
   | 'temps'
   | 'corps'
   | 'verbes'
   | 'objets'
+  | 'arts'
+  | 'societe'
+  | 'magie'
   | 'adjectifs'
   | 'liaison';
 
